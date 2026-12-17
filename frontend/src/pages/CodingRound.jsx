@@ -61,7 +61,6 @@ export default function CodingRound() {
   }
 
   function handleKeyDown(e) {
-    // Support Tab key in code editor
     if (e.key === "Tab") {
       e.preventDefault();
       const start = e.target.selectionStart;
@@ -127,7 +126,7 @@ export default function CodingRound() {
 
       {error && <div className="error-banner">{error}</div>}
 
-      {/* Problem Selection Tabs */}
+      
       <div style={{ display: "flex", gap: "8px", marginBottom: "16px", flexWrap: "wrap" }}>
         {problems.map((p) => {
           const isSelected = selectedProblem?.id === p.id;
@@ -168,7 +167,7 @@ export default function CodingRound() {
 
       {selectedProblem && (
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px", alignItems: "start" }}>
-          {/* Left Column: Problem Statement & Test Case Specs */}
+          
           <div className="card" style={{ margin: 0, padding: "20px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
               <h2 style={{ margin: 0, fontSize: "20px" }}>{selectedProblem.title}</h2>
@@ -203,8 +202,6 @@ export default function CodingRound() {
                 </div>
               ))}
             </div>
-
-            {/* Execution Result Details */}
             {executionResult && (
               <div style={{ marginTop: "20px", paddingTop: "16px", borderTop: "2px solid #e2e8f0" }}>
                 <div
@@ -261,8 +258,6 @@ export default function CodingRound() {
               </div>
             )}
           </div>
-
-          {/* Right Column: Code Editor & Controls */}
           <div className="card" style={{ margin: 0, padding: "20px", display: "flex", flexDirection: "column" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>

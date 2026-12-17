@@ -3,6 +3,7 @@ package com.adaptiq.backend.service;
 import com.adaptiq.backend.dto.InterviewDtos.*;
 import com.adaptiq.backend.model.*;
 import com.adaptiq.backend.repository.*;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -520,6 +521,28 @@ public class InterviewService {
             distinctGaps = List.of("Deep Concurrency Diagnostics", "Direct Eye Contact Consistency");
         }
 
+        // Fetch latest saved preparation plan for this user
+        List<PrepDayDto> latestPlan = null;
+        for (InterviewSession s : userSessions) {
+            Optional<PreparationPlan> planOpt = preparationPlanRepository.findBySession(s);
+            if (planOpt.isPresent() && planOpt.get().getPlanJson() != null) {
+                try {
+                    List<PrepDayDto> parsed = objectMapper.readValue(
+                            planOpt.get().getPlanJson(),
+                            new TypeReference<List<PrepDayDto>>() {}
+                    );
+                    if (parsed != null && !parsed.isEmpty()) {
+                        latestPlan = parsed;
+                        break;
+                    }
+                } catch (Exception ignored) {}
+            }
+        }
+
+        if (latestPlan == null || latestPlan.isEmpty()) {
+            latestPlan = buildFoundationalPlan(distinctGaps);
+        }
+
         return new DashboardTrendDto(
                 items,
                 Math.round(totalAvg * 10.0) / 10.0,
@@ -531,7 +554,41 @@ public class InterviewService {
                 Math.round(avgWpm * 10.0) / 10.0,
                 Math.round(avgFillers * 10.0) / 10.0,
                 Math.round(avgEyeContact * 10.0) / 10.0,
-                Math.round(avgPosture * 10.0) / 10.0
+                Math.round(avgPosture * 10.0) / 10.0,
+                latestPlan
+        );
+    }
+
+    private List<PrepDayDto> buildFoundationalPlan(List<String> weakAreas) {
+        String primaryGap = !weakAreas.isEmpty() ? weakAreas.get(0) : "System Architecture & Scalability";
+        String secondaryGap = weakAreas.size() > 1 ? weakAreas.get(1) : "Deep Concurrency & Locking Semantics";
+
+        return List.of(
+                new PrepDayDto(1, primaryGap + " Drills", List.of(
+                        "Review core architectural patterns and trade-offs for " + primaryGap,
+                        "Practice whiteboarding end-to-end data flow and failure modes",
+                        "Complete high-signal scenario questions focusing on database indexing and caching"
+                )),
+                new PrepDayDto(2, secondaryGap + " Mastery", List.of(
+                        "Deep dive into race conditions, deadlock scenarios, and CAS operations",
+                        "Review synchronization semantics and distributed consistency models",
+                        "Formulate crisp 2-minute architectural answers without hesitation"
+                )),
+                new PrepDayDto(3, "Multimodal Mirror: Speech & Gaze Calibration", List.of(
+                        "Calibrate speaking rate to optimal 130-150 words per minute",
+                        "Eliminate filler words ('um', 'like', 'you know') using deliberate pauses",
+                        "Maintain steady 80%+ webcam eye contact with the interviewer HUD"
+                )),
+                new PrepDayDto(4, "Live Coding Sandbox Sprint", List.of(
+                        "Execute algorithm problems in the live sandbox under timed constraints",
+                        "Verify edge cases: null values, empty collections, and extreme bounds",
+                        "Explain time and space complexity with absolute clarity"
+                )),
+                new PrepDayDto(5, "High-Stakes Full Mock Simulation", List.of(
+                        "Run a full 8-question adaptive interview round in AdaptIQ",
+                        "Apply the STAR technique for all scenario-based questions",
+                        "Review the generated 5D scorecard and verify score progression"
+                ))
         );
     }
 
@@ -582,7 +639,7 @@ public class InterviewService {
                         askedTopics, roundNumber, targetDiff, targetDiff
                 );
 
-                String json = geminiService.generateJson(systemInstruction, prompt);
+                String json = geminiService.generateJson(systemInstruction, prompt, 350);
                 JsonNode root = objectMapper.readTree(json);
                 String text = root.hasNonNull("text") ? root.get("text").asText()
                         : (root.hasNonNull("question") ? root.get("question").asText() : "");
@@ -607,37 +664,63 @@ public class InterviewService {
             Map<String, Object> audioMetrics, Map<String, Object> visionMetrics) {
         if (geminiService.isConfigured()) {
             try {
-                String systemInstruction = "You are an expert Technical Interview Evaluator. "
-                        + "Evaluate the candidate's answer based on technical correctness, conceptual depth, relevance, communication clarity, and confidence. "
-                        + "Accept alternative phrasing. Do not award high marks to vague or generic answers. "
-                        + "Return strictly valid JSON.";
+                // Extract Multimodal Telemetry Metrics
+                int wpm = 140;
+                int fillers = 0;
+                int audioClarity = 80;
+                if (audioMetrics != null) {
+                    if (audioMetrics.get("speakingSpeedWpm") instanceof Number n) wpm = n.intValue();
+                    if (audioMetrics.get("fillerWordCount") instanceof Number n) fillers = n.intValue();
+                    if (audioMetrics.get("clarityScore") instanceof Number n) audioClarity = n.intValue();
+                }
+
+                double eyeContact = 82.0;
+                int postureScore = 88;
+                String postureNote = "Upright and engaged visual presence";
+                if (visionMetrics != null) {
+                    if (visionMetrics.get("eyeContactPercentage") instanceof Number n) eyeContact = n.doubleValue();
+                    if (visionMetrics.get("postureScore") instanceof Number n) postureScore = n.intValue();
+                    if (visionMetrics.get("postureNote") != null) postureNote = String.valueOf(visionMetrics.get("postureNote"));
+                }
+
+                String systemInstruction = "You are an expert Multimodal Technical Interview Evaluator. "
+                        + "Evaluate candidate answers across technical depth and multimodal behavioral delivery (speech acoustics and computer-vision posture/eye contact). "
+                        + "Factor speech pacing and filler words into communication, and visual posture and eye contact into confidence. "
+                        + "Return strictly valid JSON with no markdown code fences or conversational text.";
 
                 String prompt = String.format("""
-                        QUESTION (%s - %s difficulty):
+                        QUESTION (Topic: %s, Difficulty: %s):
                         %s
 
                         CANDIDATE ANSWER:
                         %s
 
-                        Evaluate across 5 dimensions from 0 to 100:
-                        1. technicalKnowledge (0-100)
-                        2. relevance (0-100)
-                        3. communication (0-100)
-                        4. clarity (0-100)
-                        5. confidence (0-100)
-                        6. overallScore (0-100)
+                        MULTIMODAL ACOUSTIC & VISUAL TELEMETRY:
+                        - Speech Pacing: %d WPM (Optimal conversational range: 130-160 WPM)
+                        - Filler Words Detected: %d
+                        - Speech Clarity Metric: %d/100
+                        - Visual Eye Contact: %.1f%% direct camera engagement
+                        - Visual Posture Score: %d/100 (%s)
 
-                        Provide concise rationales for each dimension in 'reasons', and a one-sentence 'multimodalSummary'.
+                        EVALUATION DIMENSIONS (0 to 100):
+                        1. technicalKnowledge: Technical correctness, concrete architecture, code concepts, and trade-offs.
+                        2. relevance: How directly the answer addresses the question scenario without tangents.
+                        3. communication: Verbal articulation, optimal pacing (%d WPM), and minimal filler words (%d).
+                        4. clarity: Structured logical breakdown (Problem -> Solution Architecture -> Results).
+                        5. confidence: Heavily incorporate visual poise (Posture: %d/100 - %s, Eye Contact: %.1f%%) and assertive conviction.
+                        6. overallScore: Holistic aggregate combining technical substance and multimodal delivery.
+
+                        Provide specific, metric-grounded rationales in 'reasons' and an explainable 'multimodalSummary'.
 
                         Return strictly JSON:
                         {
-                          "overallScore": 82,
+                          "overallScore": 84,
                           "scores": {
                             "technicalKnowledge": 85,
                             "relevance": 85,
-                            "communication": 80,
+                            "communication": 82,
                             "clarity": 80,
-                            "confidence": 80
+                            "confidence": 86
                           },
                           "reasons": {
                             "technicalKnowledge": "...",
@@ -646,13 +729,16 @@ public class InterviewService {
                             "clarity": "...",
                             "confidence": "..."
                           },
-                          "multimodalSummary": "Demonstrated solid technical depth and clear cadence."
+                          "multimodalSummary": "Demonstrated technical depth with %d WPM cadence and %s posture."
                         }
                         """,
-                        topic, difficulty, questionText, answerText
+                        topic, difficulty, questionText, answerText,
+                        wpm, fillers, audioClarity, eyeContact, postureScore, postureNote,
+                        wpm, fillers, postureScore, postureNote, eyeContact,
+                        wpm, postureNote
                 );
 
-                String json = geminiService.generateJson(systemInstruction, prompt);
+                String json = geminiService.generateJson(systemInstruction, prompt, 800);
                 JsonNode root = objectMapper.readTree(json);
                 int overall = root.hasNonNull("overallScore") ? root.get("overallScore").asInt() : 75;
 
@@ -724,7 +810,7 @@ public class InterviewService {
                         resumeSkills, resumeProjects, jdRequirements, jsonUtil.toJson(qaForAi)
                 );
 
-                String json = geminiService.generateJson(systemInstruction, prompt);
+                String json = geminiService.generateJson(systemInstruction, prompt, 800);
                 JsonNode root = objectMapper.readTree(json);
                 List<String> weak = new ArrayList<>();
                 List<String> str = new ArrayList<>();
@@ -771,7 +857,7 @@ public class InterviewService {
                         weakAreas, days
                 );
 
-                String json = geminiService.generateJson(systemInstruction, prompt);
+                String json = geminiService.generateJson(systemInstruction, prompt, 800);
                 JsonNode root = objectMapper.readTree(json);
                 JsonNode planNode = root.has("plan") ? root.get("plan") : root;
                 List<Map<String, Object>> plan = new ArrayList<>();
