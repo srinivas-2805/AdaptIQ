@@ -564,7 +564,7 @@ export default function Dashboard() {
               <div>
                 <h3 className="dash-card-title">
                   <span>⚡</span>
-                  <span>5-Dimension Competency Matrix</span>
+                  <span>4-Dimension Competency Matrix</span>
                 </h3>
                 <span className="dash-card-subtitle">
                   {hasCompleted ? "Dimensional evaluations synthesized from completed rounds" : "Pending calibration from your first mock round"}
@@ -605,6 +605,7 @@ export default function Dashboard() {
                 tier={hasCompleted ? "Targeted Impact" : "Pending"}
               />
 
+              {/* Algorithmic & Code Precision removed per request
               <CompetencyBar
                 name="Algorithmic & Code Precision"
                 score={dimensionAverages.problemSolving}
@@ -612,6 +613,7 @@ export default function Dashboard() {
                 icon="💻"
                 tier={hasCompleted ? "Verified Sandbox" : "Pending"}
               />
+              */}
             </div>
           </div>
         </section>
@@ -739,7 +741,8 @@ export default function Dashboard() {
           </div>
         </section>
 
-        {/* Personalized 5-Day Preparation Roadmap */}
+        {/* Personalized 5-Day Preparation Roadmap (Temporarily commented out per request) */}
+        {/*
         <section className="dash-card" style={{ marginBottom: "28px" }}>
           <div className="dash-card-header">
             <div>
@@ -844,7 +847,7 @@ export default function Dashboard() {
             })}
           </div>
 
-          {/* Active Selected Day Actionable Tasks & Details */}
+          // Active Selected Day Actionable Tasks & Details
           {(() => {
             const currentDay = prepPlan.find((p) => p.day === activeRoadmapDay) || prepPlan[0];
             if (!currentDay) return null;
@@ -945,6 +948,7 @@ export default function Dashboard() {
             );
           })()}
         </section>
+        */}
 
         {/* Interview History Command Center */}
         <section className="dash-card">
