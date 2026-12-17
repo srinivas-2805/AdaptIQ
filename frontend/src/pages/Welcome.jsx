@@ -20,11 +20,8 @@ export default function Welcome() {
 
   return (
     <div className="welcome-page-full">
-      {/* Glow Backdrops */}
       <div className="welcome-ambient-glow glow-cyan" />
       <div className="welcome-ambient-glow glow-indigo" />
-
-      {/* Top Floating Glass Navigation Header */}
       <header className="welcome-glass-nav">
         <div className="welcome-nav-container">
           <div className="welcome-logo-wrap" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
@@ -57,8 +54,6 @@ export default function Welcome() {
           </div>
         </div>
       </header>
-
-      {/* Hero Section */}
       <section className="welcome-hero-section">
         <div className="welcome-content-container">
           <div className="welcome-pill-badge-hero">
